@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mesa AI Study Assistant</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #1d2130;
+      --muted: #5f6577;
+      --border: #e2e5ee;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --good: #15803d;
+      --good-bg: #ecfdf3;
+      --bad: #b91c1c;
+      --bad-bg: #fef2f2;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1117;
+        --card: #181b24;
+        --text: #e8eaf1;
+        --muted: #9aa0b2;
+        --border: #2a2f3d;
+        --accent: #818cf8;
+        --accent-hover: #6366f1;
+        --good: #4ade80;
+        --good-bg: #0f2a1a;
+        --bad: #f87171;
+        --bad-bg: #2d1414;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    main { max-width: 760px; margin: 0 auto; padding: 40px 16px 64px; }
+    h1 { margin: 0 0 4px; font-size: 1.8rem; }
+    .subtitle { margin: 0 0 28px; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.15rem; }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .dropzone:hover, .dropzone.drag { border-color: var(--accent); }
+    .dropzone input { display: none; }
+    .dropzone .hint { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+    .filename { margin-top: 10px; font-weight: 600; word-break: break-all; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    button {
+      font: inherit;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button.secondary {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    button.secondary:hover:not(:disabled) { background: var(--bg); }
+    .error {
+      background: var(--bad-bg);
+      color: var(--bad);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-top: 14px;
+    }
+    .status { color: var(--muted); margin-top: 14px; display: flex; align-items: center; gap: 10px; }
+    .spinner {
+      width: 18px; height: 18px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    ul.points { margin: 12px 0 0; padding-left: 20px; }
+    .question { padding: 16px 0; border-top: 1px solid var(--border); }
+    .question:first-of-type { border-top: none; padding-top: 0; }
+    .question p.q { font-weight: 600; margin: 0 0 10px; }
+    .option {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 400;
+      margin-bottom: 8px;
+    }
+    .option:hover:not(:disabled) { background: var(--bg); border-color: var(--accent); }
+    .option:disabled { opacity: 1; cursor: default; }
+    .option.correct { background: var(--good-bg); border-color: var(--good); color: var(--good); font-weight: 600; }
+    .option.wrong { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+    .explanation { color: var(--muted); font-size: .93rem; margin: 4px 0 0; }
+    .score { font-weight: 600; margin: 0 0 12px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Mesa AI Study Assistant</h1>
+    <p class="subtitle">Upload your study material to get a summary and a quiz on it.</p>
+
+    <section class="card">
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png,.txt,.docx,.pptx">
+        <div><strong>Choose a file</strong> or drag it here</div>
+        <div class="hint">PDF, JPG, PNG, TXT, DOCX, or PPTX, up to 20 MB</div>
+        <div class="filename" id="filename"></div>
+      </label>
+      <div class="actions">
+        <button id="upload" disabled>Summarize &amp; make a quiz</button>
+      </div>
+      <div class="status hidden" id="status"><div class="spinner"></div><span id="status-text"></span></div>
+      <div class="error hidden" id="error"></div>
+    </section>
+
+    <section class="card hidden" id="summary-card">
+      <h2>Summary</h2>
+      <p id="summary-paragraph" style="margin:0"></p>
+      <ul class="points" id="key-points"></ul>
+    </section>
+
+    <section class="card hidden" id="quiz-card">
+      <h2>Quiz</h2>
+      <p class="score" id="score"></p>
+      <div id="questions"></div>
+      <div class="actions">
+        <button class="secondary" id="regenerate">Harder questions</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const fileInput = $("file");
+    const dropzone = $("dropzone");
+    const uploadBtn = $("upload");
+    const regenBtn = $("regenerate");
+    let materialId = null;
+    let answered = 0;
+    let correct = 0;
+    let total = 0;
+
+    function setBusy(message) {
+      const busy = Boolean(message);
+      $("status").classList.toggle("hidden", !busy);
+      $("status-text").textContent = message || "";
+      uploadBtn.disabled = busy || !fileInput.files.length;
+      regenBtn.disabled = busy;
+    }
+
+    function showError(message) {
+      $("error").textContent = message;
+      $("error").classList.toggle("hidden", !message);
+    }
+
+    function onFileChosen() {
+      const file = fileInput.files[0];
+      $("filename").textContent = file ? file.name : "";
+      uploadBtn.disabled = !file;
+      showError("");
+    }
+
+    fileInput.addEventListener("change", onFileChosen);
+    ["dragenter", "dragover"].forEach((evt) =>
+      dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.add("drag"); }));
+    ["dragleave", "drop"].forEach((evt) =>
+      dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.remove("drag"); }));
+    dropzone.addEventListener("drop", (e) => {
+      if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        onFileChosen();
+      }
+    });
+
+    async function postJson(url, options) {
+      const res = await fetch(url, options);
+      let data = {};
+      try { data = await res.json(); } catch (_) { /* non-JSON error page */ }
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
+      return data;
+    }
+
+    function renderSummary(summary) {
+      $("summary-paragraph").textContent = summary.paragraph;
+      const list = $("key-points");
+      list.innerHTML = "";
+      summary.key_points.forEach((point) => {
+        const li = document.createElement("li");
+        li.textContent = point;
+        list.appendChild(li);
+      });
+      $("summary-card").classList.remove("hidden");
+    }
+
+    function updateScore() {
+      $("score").textContent = answered
+        ? `Score: ${correct} / ${answered} answered (${total} questions)`
+        : `${total} questions. Pick an answer to check it.`;
+    }
+
+    function renderQuestions(questions) {
+      const container = $("questions");
+      container.innerHTML = "";
+      answered = 0;
+      correct = 0;
+      total = questions.length;
+
+      questions.forEach((q, index) => {
+        const block = document.createElement("div");
+        block.className = "question";
+
+        const text = document.createElement("p");
+        text.className = "q";
+        text.textContent = `${index + 1}. ${q.question}`;
+        block.appendChild(text);
+
+        const explanation = document.createElement("p");
+        explanation.className = "explanation hidden";
+        explanation.textContent = q.explanation;
+
+        const buttons = q.options.map((option) => {
+          const btn = document.createElement("button");
+          btn.className = "option";
+          btn.textContent = option;
+          btn.addEventListener("click", () => {
+            buttons.forEach((b) => {
+              b.disabled = true;
+              if (b.textContent === q.correct_answer) b.classList.add("correct");
+            });
+            if (option === q.correct_answer) {
+              correct += 1;
+            } else {
+              btn.classList.add("wrong");
+            }
+            answered += 1;
+            explanation.classList.toggle("hidden", !q.explanation);
+            updateScore();
+          });
+          block.appendChild(btn);
+          return btn;
+        });
+
+        block.appendChild(explanation);
+        container.appendChild(block);
+      });
+
+      updateScore();
+      $("quiz-card").classList.remove("hidden");
+    }
+
+    uploadBtn.addEventListener("click", async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      showError("");
+      setBusy("Reading your material and writing a quiz. This can take up to a minute.");
+      try {
+        const form = new FormData();
+        form.append("file", file);
+        const data = await postJson("/api/upload", { method: "POST", body: form });
+        materialId = data.material_id;
+        renderSummary(data.summary);
+        renderQuestions(data.questions);
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        setBusy("");
+      }
+    });
+
+    regenBtn.addEventListener("click", async () => {
+      if (!materialId) return;
+      showError("");
+      setBusy("Writing harder questions...");
+      try {
+        const data = await postJson("/api/regenerate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ material_id: materialId }),
+        });
+        renderQuestions(data.questions);
+        $("quiz-card").scrollIntoView({ behavior: "smooth" });
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        setBusy("");
+      }
+    });
+  </script>
+</body>
+</html>
