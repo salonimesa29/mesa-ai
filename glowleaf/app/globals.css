@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --color-cream: #fbf6ee;
+  --color-paper: #fffdf9;
+  --color-ink: #1d2a24;
+  --color-moss: #2f5d50;
+  --color-forest: #1f3f36;
+  --color-sage: #a9c4a5;
+  --color-mint: #e3efdf;
+  --color-peach: #f4b69c;
+  --color-blush: #fbe3d8;
+  --color-gold: #e2b65b;
+  --color-honey: #fbf0d4;
+  --color-clay: #c97b63;
+  --color-rose: #f8e1dc;
+  --color-stone: #8a8f88;
+  --color-mist: #eef0ec;
+  --color-lilac: #b9b4e6;
+  --color-lavender: #eceafb;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+/* soft paper grain */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.35;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.25 0 0 0 0 0.2 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.glow-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(60px);
+  opacity: 0.55;
+  pointer-events: none;
+  animation: drift 18s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(30px, -20px) scale(1.12); }
+}
+
+.card {
+  background: color-mix(in oklab, var(--color-paper) 88%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-ink) 8%, transparent);
+  border-radius: 22px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 10px 30px -18px rgba(31, 63, 54, 0.35);
+  backdrop-filter: blur(8px);
+}
+
+.leaf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  padding: 0.7rem 1.25rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #fff;
+  background: linear-gradient(135deg, var(--color-moss), var(--color-forest));
+  box-shadow: 0 8px 22px -10px rgba(31, 63, 54, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s;
+}
+.leaf-btn:hover { transform: translateY(-1px); box-shadow: 0 12px 26px -10px rgba(31, 63, 54, 0.8); }
+.leaf-btn:disabled { opacity: 0.5; transform: none; cursor: not-allowed; }
+
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 9999px;
+  padding: 0.55rem 1rem;
+  font-weight: 600;
+  font-size: 0.82rem;
+  color: var(--color-forest);
+  background: color-mix(in oklab, var(--color-paper) 80%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-moss) 22%, transparent);
+  transition: background 0.15s, transform 0.15s;
+}
+.ghost-btn:hover { background: var(--color-mint); }
+.ghost-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 9999px;
+  padding: 0.18rem 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.fade-up { animation: fadeUp 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.pulse-dot { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.75); }
+}
+
+.shimmer-text {
+  background: linear-gradient(100deg, var(--color-moss) 20%, var(--color-gold) 45%, var(--color-clay) 60%, var(--color-moss) 85%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 7s linear infinite;
+}
+@keyframes shimmer { to { background-position: 220% center; } }
+
+.scroll-soft::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll-soft::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--color-moss) 25%, transparent); border-radius: 99px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-orb, .shimmer-text, .pulse-dot, .fade-up { animation: none; }
+}
