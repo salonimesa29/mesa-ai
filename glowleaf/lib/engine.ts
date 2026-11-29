@@ -83,9 +83,9 @@ export async function launch(roster: ParsedRoster, fileName: string) {
   const invs: Invitation[] = await insert("gl_invitations", rows);
   await logEvent(c.id, null, "system", "campaign_launched", { invitations: invs.length, file: fileName, skipped_dnc: invs.filter((i) => i.opted_out).map((i) => i.invite_id) });
   // send in small parallel batches so a 15-creator roster goes out in seconds
-  for (let k = 0; k < invs.length; k += 4) {
+  for (let k = 0; k < invs.length; k += 2) {
     await Promise.all(
-      invs.slice(k, k + 4).map((inv) =>
+      invs.slice(k, k + 2).map((inv) =>
         inv.opted_out
           ? logEvent(c.id, inv.id, "policy", "skipped_dnc", { rule: "Creator previously asked not to be emailed → not contacted" })
           : sendToCreator(c, inv, "invite", T.invite(inv)),

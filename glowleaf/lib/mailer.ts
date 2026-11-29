@@ -23,14 +23,32 @@ export function replyAddress(campaignId: string, inviteId: string) {
   return `${local}+gl-${campaignId.slice(0, 8)}-${inviteId.toLowerCase()}@${domain}`;
 }
 
+// Resend transport (used in sandbox mode when RESEND_API_KEY is set). Without a verified domain Resend
+// only delivers to the account owner's inbox, which is exactly the sandbox behaviour we want.
+async function viaResend(to: string, subject: string, text: string, replyTo?: string) {
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: "Glowleaf Creator Team <onboarding@resend.dev>", to: [to], subject, text, ...(replyTo ? { reply_to: replyTo } : {}) }),
+    }).catch(() => null);
+    if (r?.ok) return { delivered: true, note: "sent to sandbox inbox (Resend)" };
+    const status = r?.status ?? 0;
+    if (status && status !== 429 && status < 500) return { delivered: false, note: `Resend ${status}: ${(await r!.text()).slice(0, 120)}` };
+    await new Promise((res) => setTimeout(res, 700 * 2 ** i));
+  }
+  return { delivered: false, note: "Resend retries exhausted" };
+}
+
 export async function deliver(opts: { to: string; subject: string; body: string; replyTo?: string }): Promise<{ delivered: boolean; note: string }> {
   const mode = mailMode();
   if (mode === "log") return { delivered: false, note: "logged only (MAIL_MODE=log)" };
+  const sandbox = mode === "sandbox";
+  const text = (sandbox ? `[Sandbox delivery · intended for ${opts.to}]\n\n` : "") + opts.body;
+  if (process.env.RESEND_API_KEY && sandbox) return viaResend(process.env.SANDBOX_INBOX || process.env.RESEND_TO!, opts.subject, text, opts.replyTo);
   const t = smtp();
   if (!t) return { delivered: false, note: "SMTP not configured — logged only" };
-  const sandbox = mode === "sandbox";
   const to = sandbox ? process.env.SANDBOX_INBOX || process.env.GMAIL_ADDRESS! : opts.to;
-  const text = (sandbox ? `[Sandbox delivery · intended for ${opts.to}]\n\n` : "") + opts.body;
   for (let i = 0; i < 3; i++) {
     try {
       await t.sendMail({ from: `"Glowleaf Creator Team" <${process.env.GMAIL_ADDRESS}>`, to, subject: opts.subject, text, ...(opts.replyTo ? { replyTo: opts.replyTo } : {}) });

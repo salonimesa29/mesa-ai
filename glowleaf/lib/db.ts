@@ -3,7 +3,7 @@
 // server (API routes); the browser never talks to Supabase directly.
 
 const URL = () => process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const KEY = () => process.env.NEXT_PUBLIC_SUPABASE_KEY || "";
+const KEY = () => process.env.SUPABASE_KEY || process.env.NEXT_PUBLIC_SUPABASE_KEY || "";
 const SECRET = () => {
   const s = process.env.GL_SECRET;
   if (!s) throw new Error("GL_SECRET missing: database access is server-only");

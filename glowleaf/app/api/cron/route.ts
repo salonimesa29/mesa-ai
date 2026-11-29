@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   try {
     inbox = await pollInbox();
   } catch (e: any) {
-    inbox = { error: e.message };
+    inbox = { error: e.responseText || e.message };
   }
   const ticks = await tickAll();
   return NextResponse.json({ inbox, ticks });
