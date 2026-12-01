@@ -26,9 +26,9 @@ INV-004 | ESCALATED | -
 
 ## Stack
 
-Next.js 16 + Tailwind v4 · Supabase (Postgres, `gl_` tables, gated `gl_read`/`gl_write` functions, `pg_cron` + `pg_net`) · Gemini · Gmail SMTP/IMAP · Vercel.
+Next.js 16 + Tailwind v4 · Supabase (Postgres, `gl_` tables, gated `gl_read`/`gl_write` functions, `pg_cron` + `pg_net`) · Gemini · Brevo (send) + Resend inbound (replies) · Vercel.
 
-`MAIL_MODE=sandbox` (default) really sends every email, but to our own inbox, with the intended recipient printed at the top. Reply-To is `inbox+gl-<campaign>-<inv>@…`, so replying from that inbox goes back into the right thread.
+**Email (live):** invitations, reminders, escalations and the summary go to the real addresses in the uploaded roster. They are sent through **Brevo** from the manager's verified address (`MAIL_PROVIDER=brevo`, `BREVO_SENDER`), so no domain is needed. Reply-To is `gl-<campaign>-<inv>@<id>.resend.app`: creators' replies land on **Resend's** receiving address, Resend calls `/api/resend/inbound` (Svix-signed), and the app fetches the reply and routes it to its thread (by that address, or by `[INV-xxx]` + sender). Placeholder addresses (`@example.com`, `.test`) are skipped. `MAIL_MODE=sandbox` sends everything to one test inbox instead.
 
 ## Run locally
 
