@@ -57,6 +57,26 @@ async function viaGmail(to: string, subject: string, text: string, replyTo: stri
   }
 }
 
+// Brevo transactional API. Needs no domain: the sender (BREVO_SENDER, e.g. the manager's own email)
+// only has to be verified once in Brevo with a code sent to that inbox. Free plan: 300 emails/day.
+async function viaBrevo(to: string, subject: string, text: string, replyTo: string | undefined) {
+  const key = process.env.BREVO_API_KEY;
+  const sender = process.env.BREVO_SENDER;
+  if (!key || !sender) return { delivered: false, note: "not sent: BREVO_API_KEY / BREVO_SENDER not set" };
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": key, "Content-Type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ sender: { name: FROM_NAME, email: sender }, to: [{ email: to }], subject, textContent: text, ...(replyTo ? { replyTo: { email: replyTo } } : {}) }),
+    }).catch(() => null);
+    if (r?.ok) return { delivered: true, note: `sent to ${to}` };
+    const status = r?.status ?? 0;
+    if (status && status !== 429 && status < 500) return { delivered: false, note: `Brevo ${status}: ${(await r!.text()).slice(0, 140)}` };
+    await new Promise((res) => setTimeout(res, 700 * 2 ** i));
+  }
+  return { delivered: false, note: "Brevo retries exhausted" };
+}
+
 export async function deliver(opts: { to: string; subject: string; body: string; replyTo?: string }): Promise<{ delivered: boolean; note: string }> {
   const mode = mailMode();
   if (mode === "log") return { delivered: false, note: "logged only (MAIL_MODE=log)" };
@@ -72,6 +92,7 @@ export async function deliver(opts: { to: string; subject: string; body: string;
 
   // live: the real recipient
   if (isPlaceholder(opts.to)) return { delivered: false, note: `not sent: ${opts.to} is a placeholder address` };
+  if (process.env.MAIL_PROVIDER === "brevo") return viaBrevo(opts.to, opts.subject, opts.body, opts.replyTo);
   if (resend) {
     if (!process.env.RESEND_FROM) return { delivered: false, note: "not sent: RESEND_FROM (an address on a Resend-verified domain) is not set" };
     return viaResend(`${FROM_NAME} <${process.env.RESEND_FROM}>`, opts.to, opts.subject, opts.body, opts.replyTo, `sent to ${opts.to}`);
