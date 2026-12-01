@@ -3,7 +3,22 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Issue = { level: "error" | "warning"; where: string; message: string };
-type Preview = { ok: boolean; creators: any[]; invitations: any[]; issues: Issue[]; managerEmails: string[]; campaignName: string; fileName: string };
+type Preview = { ok: boolean; creators: any[]; invitations: any[]; issues: Issue[]; managerEmails: string[]; campaignName: string; fileName: string; mail?: "live" | "sandbox" | "log"; placeholders?: string[] };
+
+function MailNote({ mode, count, placeholders }: { mode?: string; count: number; placeholders: string[] }) {
+  if (mode === "live")
+    return (
+      <div className="mt-4 rounded-2xl bg-blush/70 px-4 py-3 text-sm text-ink/80">
+        <b className="text-clay">Live email.</b> Launching sends {count} real invitation{count === 1 ? "" : "s"} to the creators' addresses in this file, and reports go to the manager email.
+        {placeholders.length > 0 && <div className="mt-1 text-xs text-stone">{placeholders.length} placeholder address{placeholders.length === 1 ? "" : "es"} (e.g. {placeholders[0]}) can't receive mail and will be skipped — reply for them with the simulator.</div>}
+      </div>
+    );
+  return (
+    <div className="mt-4 rounded-2xl bg-lavender/70 px-4 py-3 text-sm text-ink/75">
+      <b className="text-[#5b55a8]">{mode === "log" ? "Log only." : "Sandbox email."}</b> {mode === "log" ? "Nothing is delivered; every email is recorded in the app." : "Every email goes to our own test inbox, not to the creators."}
+    </div>
+  );
+}
 
 const inr = (n: number) => "₹" + Number(n).toLocaleString("en-IN");
 
@@ -134,6 +149,7 @@ export default function Uploader() {
                 </table>
               </div>
               {warnings.length > 0 && <IssueList issues={warnings} tone="warn" />}
+              <MailNote mode={preview.mail} count={preview.invitations.length} placeholders={preview.placeholders || []} />
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <button className="leaf-btn" onClick={launch} disabled={!!busy}>
                   {busy === "launching" ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : "✦"}

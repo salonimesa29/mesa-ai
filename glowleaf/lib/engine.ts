@@ -1,7 +1,7 @@
 // The outreach engine: launch a campaign from a validated roster, handle each creator reply,
 // run the clock (reminder → no response → 2-hour wrap-up), and send the manager her emails.
 import { insert, logEvent, read, update, upsert } from "./db";
-import { deliver, replyAddress } from "./mailer";
+import { deliver, mailMode, replyAddress } from "./mailer";
 import { decide, offerOf } from "./policy";
 import { readReply } from "./reader";
 import type { ParsedRoster } from "./roster";
@@ -217,5 +217,5 @@ export async function snapshot(campaignId: string) {
     read("gl_messages", { campaign_id: campaignId }, "created_at"),
     read("gl_events", { campaign_id: campaignId }, "id desc", 400),
   ]);
-  return { campaign: c, invitations: invs, messages: msgs, events: evs, now: vnow(c).toISOString(), timers: TIMERS };
+  return { campaign: c, invitations: invs, messages: msgs, events: evs, now: vnow(c).toISOString(), timers: TIMERS, mail: mailMode() };
 }

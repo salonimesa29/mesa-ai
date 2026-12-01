@@ -5,7 +5,7 @@ import type { Campaign, Ev, Invitation, Message } from "@/lib/types";
 import { PRESETS, SCRIPT } from "@/lib/demo";
 import { Avatar, FeeMeter, SlaRing, STATUS, StatusChip, ago, inr } from "./ui";
 
-type Snap = { campaign: Campaign; invitations: Invitation[]; messages: Message[]; events: Ev[]; now: string; timers: { reminderMin: number; closeMin: number; slaMin: number } };
+type Snap = { campaign: Campaign; invitations: Invitation[]; messages: Message[]; events: Ev[]; now: string; timers: { reminderMin: number; closeMin: number; slaMin: number }; mail?: "live" | "sandbox" | "log" };
 
 const COLUMNS = [
   { key: "play", title: "In play", hint: "Waiting on the creator" },
@@ -96,7 +96,8 @@ export default function CampaignRoom({ id }: { id: string }) {
         <SlaRing minutes={minutes} done={c.status === "complete"} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            {c.status === "complete" ? <span className="chip bg-mint text-moss">✓ Summary sent</span> : <span className="chip bg-lavender text-[#5b55a8]"><span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[#5b55a8]" /> Live</span>}
+            {c.status === "complete" ? <span className="chip bg-mint text-moss">✓ Summary sent</span> : <span className="chip bg-lavender text-[#5b55a8]"><span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[#5b55a8]" /> Running</span>}
+            {snap.mail === "live" ? <span className="chip bg-blush text-clay">✉ Live email</span> : <span className="chip bg-mist text-stone">✉ {snap.mail === "log" ? "Log only" : "Sandbox email"}</span>}
             <span className="text-xs text-stone">{c.file_name} · reports to {c.manager_emails.join(", ")}</span>
           </div>
           <h1 className="mt-1 truncate font-display text-3xl text-forest sm:text-4xl">{c.name}</h1>
