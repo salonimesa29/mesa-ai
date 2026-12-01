@@ -16,7 +16,7 @@ const FROM_NAME = "Glowleaf Creator Team";
 
 export function replyAddress(campaignId: string, inviteId: string) {
   const tag = `gl-${campaignId.slice(0, 8)}-${inviteId.toLowerCase()}`;
-  const domain = process.env.RESEND_REPLY_DOMAIN;
+  const domain = process.env.MAIL_PROVIDER === "gmail" ? "" : process.env.RESEND_REPLY_DOMAIN;
   if (domain) return `${tag}@${domain}`;
   const inbox = process.env.GMAIL_ADDRESS;
   if (!inbox) return undefined;
@@ -48,7 +48,7 @@ async function viaGmail(to: string, subject: string, text: string, replyTo: stri
   const user = process.env.GMAIL_ADDRESS;
   const pass = (process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
   if (!user || !pass) return { delivered: false, note: "no email provider configured — logged only" };
-  if (!transport) transport = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
+  if (!transport) transport = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass } }); // works for Gmail and Google Workspace
   try {
     await transport.sendMail({ from: `"${FROM_NAME}" <${user}>`, to, subject, text, ...(replyTo ? { replyTo } : {}) });
     return { delivered: true, note: label };
@@ -60,7 +60,8 @@ async function viaGmail(to: string, subject: string, text: string, replyTo: stri
 export async function deliver(opts: { to: string; subject: string; body: string; replyTo?: string }): Promise<{ delivered: boolean; note: string }> {
   const mode = mailMode();
   if (mode === "log") return { delivered: false, note: "logged only (MAIL_MODE=log)" };
-  const resend = !!process.env.RESEND_API_KEY;
+  // MAIL_PROVIDER=gmail sends through a Google account (Gmail or Google Workspace) even if a Resend key exists.
+  const resend = process.env.MAIL_PROVIDER !== "gmail" && !!process.env.RESEND_API_KEY;
 
   if (mode === "sandbox") {
     const text = `[Sandbox delivery · intended for ${opts.to}]\n\n${opts.body}`;
