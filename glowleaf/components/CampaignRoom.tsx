@@ -80,7 +80,9 @@ export default function CampaignRoom({ id }: { id: string }) {
   const ceiling = confirmed.reduce((a, i) => a + Number(i.max_fee), 0);
   const stdOfConfirmed = confirmed.reduce((a, i) => a + Number(i.standard_fee), 0);
   const accounted = invs.length - count("play");
-  const isDemo = invs.length === 12 && invs.every((i, k) => i.invite_id === `INV-${String(k + 1).padStart(3, "0")}`);
+  // The scripted demo only ever runs on the demo roster: 12 invites, all to placeholder addresses.
+  // On a real roster it would email real people, so the button never appears there.
+  const isDemo = invs.length === 12 && invs.every((i, k) => i.invite_id === `INV-${String(k + 1).padStart(3, "0")}` && /@example\.com$/i.test(i.creator_email));
   const managerMail = messages.filter((m) => m.direction === "out" && ["escalation", "summary", "validation"].includes(m.kind));
   const selected = invs.find((i) => i.id === open) || null;
 
@@ -383,6 +385,7 @@ function Drawer({ inv, messages, events, now, onClose, onSent, campaignId }: { i
           ) : (
             <>
               <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-stone">Reply as {inv.creator_name.split(" ")[0]} (creator simulator)</div>
+              {!/@example\.com$/i.test(inv.creator_email) && <div className="mb-2 rounded-lg bg-blush/70 px-2.5 py-1.5 text-[11px] text-clay">Real address: the app's answer to this reply is emailed to {inv.creator_email}. Real email replies arrive here automatically.</div>}
               <div className="scroll-soft mb-2 flex gap-1.5 overflow-x-auto pb-1">
                 {PRESETS.map((p) => <button key={p.label} onClick={() => setText(fill(p.text))} className="shrink-0 rounded-full bg-mint/70 px-2.5 py-1 text-[11px] font-semibold text-moss hover:bg-mint">{p.label}</button>)}
               </div>

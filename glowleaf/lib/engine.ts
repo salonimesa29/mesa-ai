@@ -45,6 +45,10 @@ async function claim(inv: Invitation, set: Partial<Invitation>, now: Date): Prom
   return rows[0] ?? null;
 }
 
+async function suppress(inv: Invitation) {
+  await upsert("gl_suppressions", { email: inv.creator_email.trim().toLowerCase(), creator_id: inv.creator_id, source_invitation: inv.id, at: new Date().toISOString() });
+}
+
 // ---- launch -------------------------------------------------------------------------------------
 export async function launch(roster: ParsedRoster, fileName: string) {
   if (!roster.ok) {
@@ -57,13 +61,14 @@ export async function launch(roster: ParsedRoster, fileName: string) {
 
   // keep the roster on file; never overwrite a creator's do-not-contact flag
   await upsert("gl_creators", roster.creators.map((c) => ({ ...c, updated_at: new Date().toISOString() })));
-  const dnc = new Set((await read<any>("gl_creators", { do_not_contact: true })).map((c) => c.creator_id));
+  // opt-outs are remembered by email address (creator IDs get reused across rosters)
+  const dnc = new Set((await read<any>("gl_suppressions", {}, undefined, 5000)).map((s) => String(s.email).toLowerCase()));
   const [c]: Campaign[] = await insert("gl_campaigns", { name: roster.campaignName, file_name: fileName, manager_emails: roster.managerEmails, status: "running", errors: roster.issues });
   const byId = new Map(roster.creators.map((x) => [x.creator_id, x]));
   const now = vnow(c).toISOString();
   const rows = roster.invitations.map((i) => {
     const cr = byId.get(i.creator_id)!;
-    const blocked = dnc.has(cr.creator_id);
+    const blocked = dnc.has(cr.email.trim().toLowerCase());
     return {
       campaign_id: c.id,
       ...i,
@@ -122,7 +127,7 @@ async function handle(c: Campaign, inv: Invitation, text: string, now: Date, ret
   if (TERMINAL.includes(inv.status)) {
     if (reading.intent === "opt_out" && !inv.opted_out) {
       await update("gl_invitations", { opted_out: true }, { id: inv.id });
-      await update("gl_creators", { do_not_contact: true, dnc_at: new Date().toISOString() }, { creator_id: inv.creator_id });
+      await suppress(inv);
     }
     await logEvent(c.id, inv.id, "policy", "late_reply", { rule: `Thread already ${inv.status} → recorded, no automatic reply`, intent: reading.intent });
     return { status: inv.status, late: true };
@@ -138,7 +143,7 @@ async function handle(c: Campaign, inv: Invitation, text: string, now: Date, ret
   }
   await logEvent(c.id, inv.id, "policy", "decision", { from: inv.status, to: d.status, rule: d.rule, reply: d.reply, fee: after.agreed_fee ?? after.current_offer });
 
-  if (after.opted_out) await update("gl_creators", { do_not_contact: true, dnc_at: new Date().toISOString() }, { creator_id: inv.creator_id });
+  if (after.opted_out) await suppress(inv);
   if (d.reply) await sendToCreator(c, after, d.reply, T.reply(d.reply, after));
   if (d.escalate) await sendToManager(c, after.manager_email, "escalation", T.escalation(after, d.escalate, text), after.id);
   await maybeFinish(c.id);
