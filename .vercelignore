@@ -1,0 +1,8 @@
+# Only the Glowleaf app is deployed from this repo root (Vercel project root directory = glowleaf/)
+/*
+!/glowleaf
+/glowleaf/node_modules
+/glowleaf/.next
+/glowleaf/.env*
+/glowleaf/.vercel
+/glowleaf/docs/*.mp4
