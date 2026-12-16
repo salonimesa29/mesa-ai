@@ -11,7 +11,7 @@ import { et, isTradingDay, PILOT_END, PILOT_START } from "./time";
 import { esc, money, pctf } from "./html";
 import { START_CAPITAL } from "./families";
 
-export const appUrl = () => (process.env.APP_URL || "https://anchorline-pilot.vercel.app").replace(/\/$/, "");
+export const appUrl = () => (process.env.APP_URL || "https://anchorline-pilot-delta.vercel.app").replace(/\/$/, "");
 
 export async function maybeSendReport(force = false) {
   const now = et();
