@@ -100,8 +100,9 @@ ${n.headline}
 ${(n.body || n.summary || "").slice(0, 1400)}`).join("\n\n")}
 
 Return JSON: {"calls":[{"id":"<id>","symbol":"<the one ticker the event is about>","event_type":"earnings_beat|guidance_raise|contract|fda|m_and_a_target|buyback|index_inclusion|product|legal|negative|routine|commentary|other","direction":"up|down|none","materiality":0-1,"confidence":0-1,"already_priced":true|false,"sector":"<short>","thesis":"<2 sentences: the specific fact from the item and why it should lift the stock in 1-3 days>","risk":"<1 sentence: what could make this wrong>","conflicts_with_instructions":null|"<which instruction>"}]} — one entry per item.`;
-  const j = await askJSON<{ calls: Call[] }>(prompt, `analyse ${batch.length} news items`);
-  return j?.calls || [];
+  const j: any = await askJSON(prompt, `analyse ${batch.length} news items`);
+  const calls: Call[] = Array.isArray(j) ? j : j?.calls || j?.items || [];
+  return calls.filter((c) => c && c.id);
 }
 
 async function sourceTrust(): Promise<Record<string, number>> {

@@ -21,7 +21,7 @@ export async function askJSON<T = any>(prompt: string, purpose: string, timeoutM
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
   const models = (process.env.GEMINI_MODELS || "gemini-3.5-flash-lite").split(",").map((s) => s.trim()).filter(Boolean);
-  for (const model of models) {
+  for (const model of [...models, ...models]) { // second pass retries after transient 503s
     await throttle();
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeoutMs);

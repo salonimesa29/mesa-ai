@@ -100,6 +100,8 @@ export async function screen(symbol: string, price: number, minCap: number): Pro
   const ocf = series(facts, ["NetCashProvidedByUsedInOperatingActivities"]);
   const capex = series(facts, ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"]);
   const divPS = series(facts, ["CommonStockDividendsPerShareDeclared", "CommonStockDividendsPerShareCashPaid"], "USD/shares");
+  if (!Object.keys(rev).length && !Object.keys(ni).length)
+    return { ...base, company: t.title, sector: sub.sicDescription, isFinancial, hardFail: "No audited 10-K financials (a foreign filer reporting on Form 20-F/40-F); the rubric cannot be applied, so no trade." };
   const sharesDei = facts?.dei?.EntityCommonStockSharesOutstanding?.units?.shares || [];
   const shares: number | undefined = sharesDei.length ? sharesDei.sort((a: any, b: any) => (a.end < b.end ? -1 : 1)).slice(-1)[0].val : undefined;
 
