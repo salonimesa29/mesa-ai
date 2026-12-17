@@ -4,7 +4,7 @@
 import * as alpaca from "./alpaca";
 import { insert, logEvent, read, update, upsert, getState, setState } from "./db";
 import { askJSON } from "./llm";
-import { collect, secFilingText, type NewsItem } from "./news";
+import { collect, secFilingText, linkOpens, type NewsItem } from "./news";
 import { screen, type Rubric } from "./rubric";
 import { currentRules, type Rules } from "./rules";
 import { et, isTradingDay, sellByDate, PILOT_END, PILOT_START } from "./time";
@@ -168,6 +168,7 @@ export async function runEntries(p: Rules, rulesVersion: number, now = et()) {
 
     const a = await alpaca.asset(sym);
     if (!a?.tradable) { await reject(`${sym} is not tradable on Alpaca.`); continue; }
+    if (!(await linkOpens(n.url))) { await reject(`News link does not open as a specific article (${n.url.slice(0, 80)}).`); continue; }
     const snap = await alpaca.snapshot(sym);
     if (!snap?.price) { await reject(`No live price for ${sym}.`); continue; }
     if (snap.price < 5) { await reject(`Price $${snap.price} under $5 (penny-stock risk).`); continue; }

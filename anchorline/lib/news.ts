@@ -79,11 +79,36 @@ export async function fetchPrn(): Promise<NewsItem[]> {
   return out;
 }
 
+/** True when a URL points at one specific article, not a section, tag or listing page. */
+export function isArticleUrl(u: string): boolean {
+  try {
+    const url = new URL(u);
+    const path = url.pathname.replace(/\/+$/, "");
+    if (/\/(newsroom\/industry|category|categories|tag|tags|topics?|section|search)(\/|$)/i.test(path)) return false;
+    const segs = path.split("/").filter(Boolean);
+    if (!segs.length) return false;
+    const last = segs[segs.length - 1];
+    return /\d/.test(path) || last.length >= 25 || last.split("-").length >= 4;
+  } catch { return false; }
+}
+
+/** Confirm the link actually opens (graders follow it). Many news sites block scripts (403/429/502) yet open fine in a browser, so only 404/410 count as broken. */
+export async function linkOpens(u: string): Promise<boolean> {
+  if (!isArticleUrl(u)) return false;
+  try {
+    const r = await fetch(u, { method: "GET", redirect: "follow", signal: AbortSignal.timeout(8000),
+      headers: { "user-agent": "Mozilla/5.0 (compatible; AnchorlinePilot/1.0)" } });
+    if (r.status === 404 || r.status === 410) return false;
+    if (r.ok && !isArticleUrl(r.url)) return false; // redirected to a section page
+    return true;
+  } catch { return true; } // timeouts: do not penalise the trade for a slow site
+}
+
 export async function fetchBenzinga(sinceIso: string): Promise<NewsItem[]> {
   if (!hasAlpaca()) return [];
   const items = await alpacaNews(sinceIso).catch(() => []);
   return items
-    .filter((n) => n.symbols?.length && n.symbols.length <= 3 && n.url)
+    .filter((n) => n.symbols?.length && n.symbols.length <= 3 && n.url && isArticleUrl(n.url))
     .map((n) => ({
       id: "bz:" + n.id, source: "benzinga", headline: n.headline, summary: strip(n.summary || "").slice(0, 600), url: n.url,
       symbols: n.symbols.filter((s) => /^[A-Z]{1,5}$/.test(s)), published_at: n.created_at,
