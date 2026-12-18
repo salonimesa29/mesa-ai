@@ -85,6 +85,7 @@ export function isArticleUrl(u: string): boolean {
     const url = new URL(u);
     const path = url.pathname.replace(/\/+$/, "");
     if (/\/(newsroom\/industry|category|categories|tag|tags|topics?|section|search)(\/|$)/i.test(path)) return false;
+    if (!/(^|\.)sec\.gov$/.test(url.hostname) && /(^|[-_\/])index(\.html?)?$|nachrichten-index|\/(latest|archive)(\/|$)/i.test(path)) return false;
     const segs = path.split("/").filter(Boolean);
     if (!segs.length) return false;
     const last = segs[segs.length - 1];
@@ -92,16 +93,44 @@ export function isArticleUrl(u: string): boolean {
   } catch { return false; }
 }
 
-/** Confirm the link actually opens (graders follow it). Many news sites block scripts (403/429/502) yet open fine in a browser, so only 404/410 count as broken. */
-export async function linkOpens(u: string): Promise<boolean> {
-  if (!isArticleUrl(u)) return false;
+/** Distinctive words of a company's legal name ("Halliburton Company" -> ["Halliburton"], "AAR Corp." -> ["AAR"]). */
+export function companyKeys(name: string): string[] {
+  const stop = /^(the|inc|corp|corporation|company|co|ltd|plc|holdings?|group|class|common|stock|shares?|ordinary|sa|nv|ag|lp|llc|&|of|and|a|b)$/i;
+  return (name || "").replace(/[.,()]/g, " ").split(/\s+/).filter((w) => w.length >= 3 && !stop.test(w)).slice(0, 2);
+}
+
+const mentions = (text: string, keys: string[], sym: string) =>
+  keys.slice(0, 1).some((k) => new RegExp(`\\b${k.replace(/[^\w-]/g, "")}\\b`, "i").test(text)) || new RegExp(`\\b${sym}\\b`).test(text);
+
+/**
+ * Check the news link before a buy (graders follow it). Returns null when fine, else the reason to skip.
+ * - The story itself must name the company we would buy (stops a mis-tagged ticker, e.g. Airbus news tagged "AIR" = AAR Corp).
+ * - The link must be a specific article, not a section/index page, and must not be 404/410.
+ * - When the page loads, it must mention the company (stops a feed URL that points at a different story).
+ *   Many sites block scripts (403/429/502) yet open in a browser; those are allowed on the strength of the checks above.
+ */
+export async function checkNewsLink(u: string, headline: string, summary: string, sym: string, assetName: string): Promise<string | null> {
+  const keys = companyKeys(assetName);
+  if (keys.length && !mentions(`${headline} ${summary}`, keys, sym)) return `Story does not name ${assetName} (${sym}); the ticker tag looks wrong.`;
+  if (!isArticleUrl(u)) return `News link is a section or index page, not an article (${u.slice(0, 80)}).`;
   try {
     const r = await fetch(u, { method: "GET", redirect: "follow", signal: AbortSignal.timeout(8000),
-      headers: { "user-agent": "Mozilla/5.0 (compatible; AnchorlinePilot/1.0)" } });
-    if (r.status === 404 || r.status === 410) return false;
-    if (r.ok && !isArticleUrl(r.url)) return false; // redirected to a section page
-    return true;
-  } catch { return true; } // timeouts: do not penalise the trade for a slow site
+      headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36" } });
+    if (r.status === 404 || r.status === 410) return `News link is dead (${r.status}).`;
+    if (!r.ok) return slugCheck(u, keys, sym, assetName); // site blocks scripts: fall back to the URL wording
+    if (!isArticleUrl(r.url)) return `News link redirects to a section page (${r.url.slice(0, 80)}).`;
+    const text = (await r.text()).replace(/<[^>]+>/g, " ");
+    if (keys.length && text.length > 2000 && !mentions(text, keys, sym)) return `Linked page does not mention ${assetName}; the feed URL points at a different story.`;
+    return null;
+  } catch { return slugCheck(u, keys, sym, assetName); } // slow site: fall back to the URL wording
+}
+
+/** When the page cannot be read, the URL itself must name the company (SEC filings are exempt: they are the company's own filing). */
+function slugCheck(u: string, keys: string[], sym: string, assetName: string): string | null {
+  if (!keys.length || /(^|\.)sec\.gov$/.test(new URL(u).hostname)) return null;
+  const words = decodeURIComponent(new URL(u).pathname).replace(/[-_/.]+/g, " ");
+  return mentions(words, keys, sym) || new RegExp(`\\b${sym}\\b`, "i").test(words) ? null
+    : `Cannot confirm the linked page is about ${assetName}: the site blocks checks and the URL does not name the company.`;
 }
 
 export async function fetchBenzinga(sinceIso: string): Promise<NewsItem[]> {
