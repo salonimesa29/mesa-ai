@@ -1,3 +1,4 @@
+import { isArticleUrl } from "@/lib/news";
 import { loadAll } from "@/lib/data";
 import { describeRules } from "@/lib/rules";
 import EquityChart from "@/components/EquityChart";
@@ -122,7 +123,7 @@ export default async function Karthik() {
               <tr key={n.id} className="border-t border-line">
                 <td className={`${td} whitespace-nowrap text-xs`}>{when(n.seen_at)}</td>
                 <td className={`${td} text-xs font-semibold`}>{(n.symbols || []).join(", ")}</td>
-                <td className={`${td} max-w-lg text-xs`}><A href={n.url}>{n.headline}</A><div className="text-stone">{n.source}</div></td>
+                <td className={`${td} max-w-lg text-xs`}>{isArticleUrl(n.url) ? <A href={n.url}>{n.headline}</A> : <span>{n.headline}</span>}<div className="text-stone">{n.source}{!isArticleUrl(n.url) && " · no openable article link"}</div></td>
                 <td className={`${td} text-xs`}><span className={n.decision === "traded" ? "font-semibold text-up" : "text-stone"}>{n.decision}</span> · {n.decision_reason}</td>
               </tr>)) : <tr><td className={td} colSpan={4}><span className="text-stone">News is analysed from 09:35 ET on each trading day.</span></td></tr>}</tbody></table>
         </div>

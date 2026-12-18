@@ -80,9 +80,13 @@ export async function fetchPrn(): Promise<NewsItem[]> {
 }
 
 /** True when a URL points at one specific article, not a section, tag or listing page. */
+/** Sites seen to deny ordinary browsers (Access Denied), so their links would not open for a reader. */
+export const BLOCKED_HOSTS = /(^|\.)(finanzen\.net)$/i;
+
 export function isArticleUrl(u: string): boolean {
   try {
     const url = new URL(u);
+    if (BLOCKED_HOSTS.test(url.hostname)) return false;
     const path = url.pathname.replace(/\/+$/, "");
     if (/\/(newsroom\/industry|category|categories|tag|tags|topics?|section|search)(\/|$)/i.test(path)) return false;
     if (!/(^|\.)sec\.gov$/.test(url.hostname) && /(^|[-_\/])index(\.html?)?$|nachrichten-index|\/(latest|archive)(\/|$)/i.test(path)) return false;
